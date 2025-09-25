@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  speech-service:
+    build:
+      context: ./speech-service
+      dockerfile: Dockerfile
+    container_name: speech-service
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./speech-service/tmp:/app/tmp
+    env_file:
+      - ./speech-service/.env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - HOST=0.0.0.0
+      - PORT=8000
+    networks:
+      - speech-network
+    restart: unless-stopped
+
+  telegram-service:
+    build:
+      context: ./telegram-service
+      dockerfile: Dockerfile
+    container_name: telegram-service
+    volumes:
+      - ./telegram-service/tmp:/app/tmp
+    env_file:
+      - ./telegram-service/.env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - SPEECH_SERVICE_URL=http://speech-service:8000/api/v1
+    depends_on:
+      - speech-service
+    networks:
+      - speech-network
+    restart: unless-stopped
+
+networks:
+  speech-network:
+    driver: bridge
+
+volumes:
+  speech-tmp:
+  telegram-tmp:

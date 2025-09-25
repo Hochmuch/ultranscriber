@@ -1,0 +1,3 @@
+.venv
+speech-service/.env
+telegram-service/.env
