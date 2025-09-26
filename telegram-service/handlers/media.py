@@ -4,7 +4,11 @@ from typing import Optional
 import aiohttp
 import aiofiles
 from aiogram import Router, F
+from aiogram.fsm.context import FSMContext
 from aiogram.types import Message, Voice, Audio, Document, FSInputFile
+
+from utils.media_utils import shorten_audio
+
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +95,7 @@ async def handle_voice_message(message: Message):
 
     file_name = f"voice_{user_id}_{message.message_id}.ogg"
     file_path = os.path.join(TEMP_DIR, file_name)
-    
+
     try:
         await download_voice_file(message, file_path)
 
@@ -118,11 +122,14 @@ async def handle_voice_message(message: Message):
         await cleanup_file(file_path)
 
 @router.message(F.audio)
-async def handle_audio_message(message: Message):
+async def handle_audio_message(message: Message, state: FSMContext):
     try:
         file_extension = ".mp3"
         file_name = f"audio_{message.from_user.id}_{message.message_id}{file_extension}"
         file_path = os.path.join(TEMP_DIR, file_name)
+
+        user_data = await state.get_data()
+        voice = user_data.get('voice', 'Bys_24000')
 
         await ensure_temp_dir()
         await message.bot.download(message.audio, file_path)
@@ -141,7 +148,7 @@ async def handle_audio_message(message: Message):
         await message.reply("❌ Произошла ошибка при обработке аудио файла")
 
 @router.message(F.document)
-async def handle_audio_document(message: Message):
+async def handle_audio_document(message: Message, state: FSMContext):
     document = message.document
 
     if not document.mime_type or not document.mime_type.startswith('audio/'):
@@ -151,7 +158,10 @@ async def handle_audio_document(message: Message):
         file_extension = os.path.splitext(document.file_name or "")[1] or ".mp3"
         file_name = f"document_{message.from_user.id}_{message.message_id}{file_extension}"
         file_path = os.path.join(TEMP_DIR, file_name)
-        
+
+        user_data = await state.get_data()
+        voice = user_data.get('voice', 'Bys_24000')
+
         await ensure_temp_dir()
         await message.bot.download(document, file_path)
         
@@ -169,7 +179,7 @@ async def handle_audio_document(message: Message):
         await message.reply("❌ Произошла ошибка при обработке аудио файла")
 
 
-async def synthesize_speech_from_service(text: str) -> str:
+async def synthesize_speech_from_service(text: str, voice: str) -> str:
     logger.info(f"Synthesizing speech for text: {text[:50]}...")
     logger.info(f"Speech service URL: {SPEECH_SERVICE_URL}")
     
@@ -177,6 +187,7 @@ async def synthesize_speech_from_service(text: str) -> str:
         async with aiohttp.ClientSession() as session:
             data = aiohttp.FormData()
             data.add_field('text', text)
+            data.add_field('voice', voice)
             
             try:
                 async with session.post(f"{SPEECH_SERVICE_URL}/synthesize-text", data=data) as response:
@@ -207,10 +218,14 @@ async def synthesize_speech_from_service(text: str) -> str:
 
 
 @router.message(F.text & ~F.text.startswith('/'))
-async def handle_text_message(message: Message):
+async def handle_text_message(message: Message, state: FSMContext):
     try:
+        coefficient = 1
         logger.info(f"Processing text message from user {message.from_user.id}")
-        
+
+        user_data = await state.get_data()
+        voice = user_data.get('voice', 'Bys_24000')
+
         text = message.text.strip()
         if not text:
             await message.reply("❌ Текст не может быть пустым")
@@ -221,14 +236,17 @@ async def handle_text_message(message: Message):
             return
         
         if len(text) < 400:
+            old_len = len(text)
             text = (text + ". ") * (500 // len(text) + 1)
+            coefficient = len(text) / old_len
         
         processing_msg = await message.reply("🔄 Синтезирую речь...")
         
-        audio_path = await synthesize_speech_from_service(text)
+        audio_path = await synthesize_speech_from_service(text, voice)
+        if coefficient != 1:
+            await shorten_audio(audio_path, coefficient)
         
         if audio_path and os.path.exists(audio_path):
-            from aiogram.types import FSInputFile
             audio_file = FSInputFile(audio_path)
             
             await message.reply_voice(

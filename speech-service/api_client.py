@@ -163,7 +163,7 @@ class SpeechApiClient:
             task_id = json_data['result']['id']
             return task_id
 
-    async def _create_synthesis_task(self, file_id: str) -> str:
+    async def _create_synthesis_task(self, file_id: str, voice: str) -> str:
         session = await self._get_session()
         await self._auth()
 
@@ -176,7 +176,7 @@ class SpeechApiClient:
         data = json.dumps({
             "request_file_id": file_id,
             "audio_encoding": "Opus",
-            "voice": "Bys_24000"
+            "voice": voice
         })
 
         async with session.post(self._base_url + '/text:async_synthesize', headers=headers, data=data) as response:
@@ -270,11 +270,11 @@ class SpeechApiClient:
             else:
                 await _handle_response(response)
 
-    async def synthesize_speech(self, file_path: str) -> bytes:
+    async def synthesize_speech(self, file_path: str, voice: str) -> bytes:
         await self._auth()
 
         file_id = await self._upload_file(file_path)
-        task_id = await self._create_synthesis_task(file_id)
+        task_id = await self._create_synthesis_task(file_id, voice)
 
         while True:
             response = await self._get_task_status(task_id)

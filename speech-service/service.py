@@ -21,10 +21,10 @@ class Service:
                 await asyncio.sleep(2 ** attempt)
         return None
 
-    async def synthesize_speech(self, file_path: str, output_path: str, max_retries: int = 3) -> str | None:
+    async def synthesize_speech(self, file_path: str, output_path: str, voice: str, max_retries: int = 3) -> str | None:
         for attempt in range(max_retries):
             try:
-                result = await self.api_client.synthesize_speech(file_path)
+                result = await self.api_client.synthesize_speech(file_path, voice)
 
                 async with aiofiles.open(output_path, 'wb') as file:
                     await file.write(result)

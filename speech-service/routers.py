@@ -59,58 +59,59 @@ async def recognize_speech_endpoint(
             pass
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
-@router.post("/synthesize")
-async def synthesize_speech_endpoint(
-    file: UploadFile = File(...),
-    service: Service = Depends(get_service)
-):
-    if not file.filename:
-        raise HTTPException(status_code=400, detail="Filename is required")
-    
-    text_filename = f"{uuid.uuid4()}.txt"
-    audio_filename = f"{uuid.uuid4()}.ogg"
-    text_path = f"tmp/{text_filename}"
-    audio_path = f"tmp/{audio_filename}"
-    
-    try:
-        os.makedirs("tmp", exist_ok=True)
-        
-        content = await file.read()
-        async with aiofiles.open(text_path, "wb") as f:
-            await f.write(content)
-        
-        result_path = await service.synthesize_speech(text_path, audio_path)
-        
-        try:
-            os.remove(text_path)
-        except OSError:
-            pass
-        
-        return FileResponse(
-            path=result_path,
-            media_type="audio/ogg",
-            filename="synthesized_speech.ogg"
-        )
-        
-    except SpeechServiceException as e:
-        for path in [text_path, audio_path]:
-            try:
-                os.remove(path)
-            except OSError:
-                pass
-        raise HTTPException(status_code=422, detail=f"Speech synthesis failed: {str(e)}")
-    except Exception as e:
-        for path in [text_path, audio_path]:
-            try:
-                os.remove(path)
-            except OSError:
-                pass
-        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+# @router.post("/synthesize")
+# async def synthesize_speech_endpoint(
+#     file: UploadFile = File(...),
+#     service: Service = Depends(get_service)
+# ):
+#     if not file.filename:
+#         raise HTTPException(status_code=400, detail="Filename is required")
+#
+#     text_filename = f"{uuid.uuid4()}.txt"
+#     audio_filename = f"{uuid.uuid4()}.ogg"
+#     text_path = f"tmp/{text_filename}"
+#     audio_path = f"tmp/{audio_filename}"
+#
+#     try:
+#         os.makedirs("tmp", exist_ok=True)
+#
+#         content = await file.read()
+#         async with aiofiles.open(text_path, "wb") as f:
+#             await f.write(content)
+#
+#         result_path = await service.synthesize_speech(text_path, audio_path)
+#
+#         try:
+#             os.remove(text_path)
+#         except OSError:
+#             pass
+#
+#         return FileResponse(
+#             path=result_path,
+#             media_type="audio/ogg",
+#             filename="synthesized_speech.ogg"
+#         )
+#
+#     except SpeechServiceException as e:
+#         for path in [text_path, audio_path]:
+#             try:
+#                 os.remove(path)
+#             except OSError:
+#                 pass
+#         raise HTTPException(status_code=422, detail=f"Speech synthesis failed: {str(e)}")
+#     except Exception as e:
+#         for path in [text_path, audio_path]:
+#             try:
+#                 os.remove(path)
+#             except OSError:
+#                 pass
+#         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 
 @router.post("/synthesize-text")
 async def synthesize_text_endpoint(
     text: str = Form(...),
+    voice: str = Form(...),
     service: Service = Depends(get_service)
 ):
     if not text or len(text.strip()) == 0:
@@ -130,7 +131,7 @@ async def synthesize_text_endpoint(
         async with aiofiles.open(text_path, "w", encoding="utf-8") as f:
             await f.write(text)
         
-        result_path = await service.synthesize_speech(text_path, audio_path)
+        result_path = await service.synthesize_speech(text_path, audio_path, voice)
         
         try:
             os.remove(text_path)

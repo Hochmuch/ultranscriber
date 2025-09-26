@@ -25,3 +25,8 @@ async def convert_video(file_path: str) -> str | None:
         return new_file_path
     except Exception:
         return None
+
+async def shorten_audio(audio_path: str, coefficient: float):
+    audio = AudioSegment.from_file(audio_path)
+    audio = audio[:len(audio) / coefficient]
+    audio.export(audio_path, format='ogg', codec='libopus')

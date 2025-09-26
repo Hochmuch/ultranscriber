@@ -5,5 +5,5 @@ from aiogram.types import Message
 router = Router()
 
 @router.message(CommandStart())
-async def command_start_handler(message: Message) -> None:
-    await message.answer(f"Hello, {html.bold(message.from_user.full_name)}!")
+async def handle_command_start(message: Message) -> None:
+    await message.answer(f"Привет, {html.bold(message.from_user.full_name)}!\n Просто отправляй мне текст и аудио. \n Чтобы выбрать голос, отправь команду /choose")
